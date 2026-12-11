@@ -57,7 +57,16 @@ export default function Dashboard() {
   const [selectedConcert, setSelectedConcert] = useState<any>(null)
   const [editingConcert, setEditingConcert] = useState<any>(null)
 
-  const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109"; 
+  const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109";
+
+  const fetchConcerts = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('concerts')
+      .select('*')
+      .eq('user_id', userId)
+      .order('concert_date', { ascending: false })
+    if (!error && data) setConcerts(data)
+  }
 
   useEffect(() => {
     const getInitialData = async () => {
@@ -81,20 +90,16 @@ export default function Dashboard() {
     getInitialData()
   }, [router, setLocale])
 
-  // Når konserter er lastet, sett senter til nyeste konsert (kun første gang)
-  useEffect(() => {
+  // Når konserter er lastet, sett senter til nyeste konsert.
+  // Skjer når antall konserter eller loading endres, som før. Gjøres under
+  // render i stedet for i en effect, slik React anbefaler.
+  const centerKey = `${concerts.length}|${loading}`
+  const [prevCenterKey, setPrevCenterKey] = useState(centerKey)
+  if (centerKey !== prevCenterKey) {
+    setPrevCenterKey(centerKey);
     if (concerts.length > 0 && loading === false) {
       setMapCenter({ lat: Number(concerts[0].lat), lng: Number(concerts[0].lng) });
     }
-  }, [concerts.length, loading]); 
-
-  const fetchConcerts = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('concerts')
-      .select('*')
-      .eq('user_id', userId)
-      .order('concert_date', { ascending: false })
-    if (!error && data) setConcerts(data)
   }
 
   const handleLogout = async () => {
@@ -249,7 +254,7 @@ export default function Dashboard() {
         <NavCard active={activeTab === 'list'} onClick={() => setActiveTab('list')} emoji="🎸" title={t.nav.gigs} sub={t.nav.archive} />
         <NavCard active={activeTab === 'stats'} onClick={() => setActiveTab('stats')} icon={<BarChart3 size={24} />} title={t.nav.stats} sub={t.nav.stats_sub} />
         <NavCard active={activeTab === 'share'} onClick={() => setActiveTab('share')} emoji="🔗" title={t.nav.share} sub={t.nav.share_sub} />
-        <NavCard active={activeTab === 'add'} onClick={() => setActiveTab('add')} emoji="+" title={t.nav.add} sub={t.nav.add_sub} highlight />
+        <NavCard active={activeTab === 'add'} onClick={() => { setEditingConcert(null); setActiveTab('add'); }} emoji="+" title={t.nav.add} sub={t.nav.add_sub} highlight />
       </div>
 
       <div className="max-w-4xl mx-auto">
@@ -385,8 +390,9 @@ export default function Dashboard() {
 
         {activeTab === 'stats' && <StatsView concerts={concerts} />}
         {activeTab === 'add' && (
-          <AddConcertForm 
-            initialData={editingConcert} 
+          <AddConcertForm
+            key={editingConcert?.id ?? 'new'}
+            initialData={editingConcert}
             onAdded={async () => {
               const { data: { session } } = await supabase.auth.getSession();
               if (session) await fetchConcerts(session.user.id);

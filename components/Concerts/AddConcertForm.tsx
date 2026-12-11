@@ -48,8 +48,12 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
     getUser();
   }, []);
 
-  // Oppdaterer feltene hvis initialData endres (f.eks. når modalen åpnes)
-  useEffect(() => {
+  // Oppdaterer feltene hvis initialData endres (f.eks. når modalen åpnes).
+  // Gjøres under render i stedet for i en effect, slik React anbefaler for
+  // state som skal følge en prop.
+  const [prevInitialData, setPrevInitialData] = useState(initialData)
+  if (initialData !== prevInitialData) {
+    setPrevInitialData(initialData);
     if (initialData) {
       setArtistName(initialData.artist_name || '');
       setVenueName(initialData.venue_name || '');
@@ -57,7 +61,7 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
       setAddress(initialData.address || '');
       setExistingImages(Array.isArray(initialData.event_img_url) ? initialData.event_img_url : (initialData.event_img_url ? [initialData.event_img_url] : []));
     }
-  }, [initialData]);
+  }
 
   const { isLoaded } = useJsApiLoader({
     id: 'google-map-script',
@@ -106,6 +110,13 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Ikke lagre uten innlogget bruker: da ville user_id blitt null
+    if (!userId) {
+      alert(t?.forms?.not_logged_in || "Vi fant ikke innloggingen din. Prøv igjen.");
+      return;
+    }
+
     setLoading(true)
     
     try {
@@ -155,13 +166,13 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
           <div className="grid grid-cols-3 gap-4">
             {existingImages.map((url, i) => (
               <div key={`exist-${i}`} className="relative h-24 bg-slate-950 rounded-xl overflow-hidden border border-white/10">
-                <img src={url} className="w-full h-full object-cover" />
+                <img src={url} alt={t?.forms?.image_alt || "Bilde fra konserten"} className="w-full h-full object-cover" />
                 <button type="button" onClick={() => removeExistingImage(i)} className="absolute top-1 right-1 bg-red-600 p-1 rounded-full text-white"><X size={12}/></button>
               </div>
             ))}
             {previews.map((url, i) => (
               <div key={`new-${i}`} className="relative h-24 bg-slate-950 rounded-xl overflow-hidden border border-fuchsia-500/30">
-                <img src={url} className="w-full h-full object-cover opacity-70" />
+                <img src={url} alt={t?.forms?.image_preview_alt || "Forhåndsvisning av nytt bilde"} className="w-full h-full object-cover opacity-70" />
                 <button type="button" onClick={() => removeNewImage(i)} className="absolute top-1 right-1 bg-red-600 p-1 rounded-full text-white"><X size={12}/></button>
               </div>
             ))}

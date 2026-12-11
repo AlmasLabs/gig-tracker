@@ -29,10 +29,8 @@ export default function Home() {
 
   // Sjekk brukernavn
   useEffect(() => {
-    if (!isSignUp || username.length < 3) {
-      setIsUsernameAvailable(null)
-      return
-    }
+    // Nullstilling av isUsernameAvailable skjer i onChange og ved bytte av modus
+    if (!isSignUp || username.length < 3) return
 
     const checkUsername = async () => {
       setIsCheckingUsername(true)
@@ -141,7 +139,11 @@ export default function Home() {
                   isUsernameAvailable === true ? 'border-green-500/50' : isUsernameAvailable === false ? 'border-red-500/50' : 'border-slate-700 focus:border-fuchsia-500'
                 }`}
                 value={username}
-                onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\s/g, '')
+                  setUsername(value)
+                  if (value.length < 3) setIsUsernameAvailable(null)
+                }}
                 required
               />
             </div>
@@ -208,7 +210,12 @@ export default function Home() {
             
             <button 
               type="button" 
-              onClick={() => { setIsSignUp(!isSignUp); setMessage(''); }}
+              onClick={() => {
+                // Samme regel som før: nullstill når man forlater registrering eller brukernavnet er for kort
+                if (isSignUp || username.length < 3) setIsUsernameAvailable(null);
+                setIsSignUp(!isSignUp);
+                setMessage('');
+              }}
               className="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-fuchsia-400 transition-colors"
             >
               {isSignUp ? (authT.toggle_login || "Back") : (authT.toggle_signup || "Join")}
