@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRouter } from 'next/navigation'
 import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from '@react-google-maps/api'
-import { BarChart3, Music, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy } from 'lucide-react'
+import { BarChart3, Music, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy, Search } from 'lucide-react'
 import AddConcertForm from '@/components/Concerts/AddConcertForm'
 import TicketCard from '@/components/Concerts/TicketCard'
 import ImageModal from '@/components/Concerts/ImageModal'
@@ -11,6 +11,17 @@ import StatsView from '@/components/Stats/StatsView'
 import { useTranslation } from "@/app/context/LanguageContext";
 
 const libraries: ("places")[] = ["places"];
+
+// Gjør tekst sammenlignbar for søk: små bokstaver, ø/æ/å mappes manuelt,
+// og andre aksenter fjernes via NFD (Motörhead -> motorhead, Bodø -> bodo).
+const normalizeForSearch = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/å/g, 'a')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
 
 const mapOptions = {
   disableDefaultUI: false,
@@ -56,6 +67,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<'list' | 'add' | 'share' | 'stats'>('list')
   const [selectedConcert, setSelectedConcert] = useState<any>(null)
   const [editingConcert, setEditingConcert] = useState<any>(null)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109";
 
@@ -101,6 +113,29 @@ export default function Dashboard() {
       setMapCenter({ lat: Number(concerts[0].lat), lng: Number(concerts[0].lng) });
     }
   }
+
+  // Søketekst per konsert: artist, sted, adresse, ISO-dato (2010-07-05) og
+  // datoen slik den vises på kortet (05. JUL. 2010). Bygges bare når listen endres.
+  const searchIndex = useMemo(() => concerts.map((concert) => {
+    const rawDate = String(concert.concert_date ?? '')
+    const dateObj = new Date(rawDate)
+    const shownDate = !isNaN(dateObj.getTime())
+      ? dateObj.toLocaleDateString('nb-NO', { day: '2-digit', month: 'short', year: 'numeric' })
+      : ''
+    const text = [concert.artist_name, concert.venue_name, concert.address, rawDate.substring(0, 10), shownDate]
+      .filter(Boolean)
+      .join(' ')
+    return { concert, text: normalizeForSearch(text) }
+  }), [concerts])
+
+  // Alle ord i søket må treffe (AND), i hvilket som helst felt. Rekkefølgen beholdes.
+  const filteredConcerts = useMemo(() => {
+    const terms = normalizeForSearch(searchQuery).split(/\s+/).filter(Boolean)
+    if (terms.length === 0) return concerts
+    return searchIndex
+      .filter(({ text }) => terms.every((term) => text.includes(term)))
+      .map(({ concert }) => concert)
+  }, [searchQuery, searchIndex, concerts])
 
   const handleLogout = async () => {
     if (window.confirm(t.common.logout_confirm)) {
@@ -335,8 +370,49 @@ export default function Dashboard() {
                 </GoogleMap>
               </div>
             )}
+            <div className="space-y-6">
+            {concerts.length > 0 && (
+              <div className="flex items-center gap-4">
+                <div className="relative flex-1">
+                  <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-fuchsia-500 pointer-events-none" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Escape') setSearchQuery('') }}
+                    placeholder={t.nav.search_placeholder}
+                    aria-label={t.nav.search_placeholder}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-2xl py-3 pl-11 pr-11 text-sm text-white placeholder:text-slate-500 outline-none focus:border-fuchsia-500 transition-all [&::-webkit-search-cancel-button]:appearance-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label={t.nav.search_clear}
+                      title={t.nav.search_clear}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition-colors"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                {searchQuery.trim() && (
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 whitespace-nowrap" aria-live="polite">
+                    {t.nav.search_count
+                      .replace('{count}', String(filteredConcerts.length))
+                      .replace('{total}', String(concerts.length))}
+                  </p>
+                )}
+              </div>
+            )}
+            {concerts.length > 0 && filteredConcerts.length === 0 && (
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center">
+                <Search size={24} className="mx-auto mb-3 text-slate-600" aria-hidden="true" />
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-500">{t.nav.search_no_results}</p>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
-              {concerts.map((concert) => (
+              {filteredConcerts.map((concert) => (
                 <TicketCard 
                   key={concert.id} 
                   concert={concert} 
@@ -349,6 +425,7 @@ export default function Dashboard() {
                   }} 
                 />
               ))}
+            </div>
             </div>
           </div>
         )}

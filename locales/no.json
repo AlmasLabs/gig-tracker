@@ -22,7 +22,11 @@
     "share": "Del Profil",
     "share_sub": "Din URL",
     "add": "Ny Gig",
-    "add_sub": "Legg til"
+    "add_sub": "Legg til",
+    "search_placeholder": "Søk i artist, sted eller dato...",
+    "search_clear": "Tøm søket",
+    "search_count": "{count} av {total}",
+    "search_no_results": "Ingen gigs passer søket ditt."
   },
   "stats_bar": {
     "total": "Antall Gigs",
