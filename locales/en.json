@@ -22,7 +22,11 @@
     "share": "Share Profile",
     "share_sub": "Your URL",
     "add": "New Gig",
-    "add_sub": "Add New"
+    "add_sub": "Add New",
+    "search_placeholder": "Search artist, venue or date...",
+    "search_clear": "Clear search",
+    "search_count": "{count} of {total}",
+    "search_no_results": "No gigs match your search."
   },
   "stats_bar": {
     "total": "Total Gigs",
