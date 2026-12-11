@@ -254,7 +254,7 @@ export default function Dashboard() {
         <NavCard active={activeTab === 'list'} onClick={() => setActiveTab('list')} emoji="🎸" title={t.nav.gigs} sub={t.nav.archive} />
         <NavCard active={activeTab === 'stats'} onClick={() => setActiveTab('stats')} icon={<BarChart3 size={24} />} title={t.nav.stats} sub={t.nav.stats_sub} />
         <NavCard active={activeTab === 'share'} onClick={() => setActiveTab('share')} emoji="🔗" title={t.nav.share} sub={t.nav.share_sub} />
-        <NavCard active={activeTab === 'add'} onClick={() => setActiveTab('add')} emoji="+" title={t.nav.add} sub={t.nav.add_sub} highlight />
+        <NavCard active={activeTab === 'add'} onClick={() => { setEditingConcert(null); setActiveTab('add'); }} emoji="+" title={t.nav.add} sub={t.nav.add_sub} highlight />
       </div>
 
       <div className="max-w-4xl mx-auto">
@@ -390,8 +390,9 @@ export default function Dashboard() {
 
         {activeTab === 'stats' && <StatsView concerts={concerts} />}
         {activeTab === 'add' && (
-          <AddConcertForm 
-            initialData={editingConcert} 
+          <AddConcertForm
+            key={editingConcert?.id ?? 'new'}
+            initialData={editingConcert}
             onAdded={async () => {
               const { data: { session } } = await supabase.auth.getSession();
               if (session) await fetchConcerts(session.user.id);
