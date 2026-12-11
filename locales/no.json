@@ -73,6 +73,8 @@
     "username_taken": "Brukernavnet er tatt",
     "username_available": "Ledig!",
     "checking_username": "Sjekker...",
-    "success_signup": "Suksess! Logger deg inn..."
+    "success_signup": "Suksess! Logger deg inn...",
+    "username_taken_signup": "Brukernavnet er allerede i bruk. Velg et annet brukernavn.",
+    "profile_error": "Vi kunne ikke opprette profilen din. Prøv igjen."
   }
 }

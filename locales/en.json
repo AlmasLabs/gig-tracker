@@ -73,6 +73,8 @@
     "username_taken": "Username is taken",
     "username_available": "Available!",
     "checking_username": "Checking...",
-    "success_signup": "Success! Logging you in..."
+    "success_signup": "Success! Logging you in...",
+    "username_taken_signup": "This username is already in use. Please choose another.",
+    "profile_error": "We couldn't create your profile. Please try again."
   }
 }

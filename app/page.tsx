@@ -5,6 +5,18 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Lock, Mail, User, AlertCircle, ChevronDown, Check } from 'lucide-react'
 import { useTranslation } from "@/app/context/LanguageContext";
 
+// Slår opp et brukernavn uten hensyn til store/små bokstaver.
+// %, _ og \ escapes, fordi de ellers er jokertegn i ilike.
+// Brukes både av sjekken mens man skriver og rett før registrering.
+const findUsername = (name: string) => {
+  const escaped = name.replace(/[\\%_]/g, (c) => `\\${c}`)
+  return supabase
+    .from('profiles')
+    .select('id')
+    .ilike('username', escaped)
+    .limit(1)
+}
+
 export default function Home() {
   // Vi henter t, men setter en tom fallback for å unngå krasj 
   // hvis t.auth ikke er lastet inn i det første millisekundet.
@@ -32,24 +44,31 @@ export default function Home() {
     // Nullstilling av isUsernameAvailable skjer i onChange og ved bytte av modus
     if (!isSignUp || username.length < 3) return
 
+    // Settes i opprydningen, slik at et sent svar for et eldre brukernavn
+    // ikke overskriver resultatet for det brukernavnet som står i feltet nå
+    let cancelled = false
+
     const checkUsername = async () => {
       setIsCheckingUsername(true)
       try {
-        const { data } = await supabase
-          .from('profiles')
-          .select('username')
-          .eq('username', username.toLowerCase()) 
-          .maybeSingle()
-        setIsUsernameAvailable(!data) 
+        const { data, error } = await findUsername(username)
+        if (cancelled) return
+        // Ved feil vet vi ikke svaret: nøytral ramme, aldri "ledig"
+        if (error || !data) setIsUsernameAvailable(null)
+        else setIsUsernameAvailable(data.length === 0)
       } catch (e) {
         console.error(e)
+        if (!cancelled) setIsUsernameAvailable(null)
       } finally {
         setIsCheckingUsername(false)
       }
     }
 
     const timer = setTimeout(checkUsername, 500)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [username, isSignUp])
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -60,6 +79,17 @@ export default function Home() {
     if (isSignUp) {
       if (password !== confirmPassword) {
         setMessage(authT.passwords_dont_match || "Passwords don't match")
+        setLoading(false)
+        return
+      }
+
+      // Ferdig sjekk av brukernavnet før kontoen opprettes, så vi ikke får en
+      // innloggingskonto uten profil. Ved feil i sjekken fortsetter vi som før:
+      // den unike indeksen i databasen fanger duplikater uansett.
+      const { data: existing, error: checkError } = await findUsername(username)
+      if (!checkError && existing && existing.length > 0) {
+        setIsUsernameAvailable(false)
+        setMessage(authT.username_taken_signup || "This username is already in use. Please choose another.")
         setLoading(false)
         return
       }
@@ -76,7 +106,14 @@ export default function Home() {
           .from('profiles')
           .insert([{ id: authData.user.id, username: username }])
         
-        if (profileError) setMessage("Profile error")
+        if (profileError) {
+          // 23505 = unique_violation: brukernavnet finnes allerede (se supabase/002_unique_username.sql)
+          if (profileError.code === '23505') {
+            setMessage(authT.username_taken_signup || "This username is already in use. Please choose another.")
+          } else {
+            setMessage(authT.profile_error || "We couldn't create your profile. Please try again.")
+          }
+        }
         else router.push('/dashboard')
       }
     } else {
