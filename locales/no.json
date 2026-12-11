@@ -51,7 +51,10 @@
     "cancel": "Avbryt",
     "loading": "Lagrer...",
     "success_add": "Konsert lagret!",
-    "success_edit": "Konsert oppdatert!"
+    "success_edit": "Konsert oppdatert!",
+    "not_logged_in": "Vi fant ikke innloggingen din. Vent et øyeblikk og prøv igjen, eller last inn siden på nytt.",
+    "image_alt": "Bilde fra konserten",
+    "image_preview_alt": "Forhåndsvisning av nytt bilde"
   },
   "auth": {
     "title": "GIG-TRACKER",

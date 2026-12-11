@@ -51,7 +51,10 @@
     "cancel": "Cancel",
     "loading": "Saving...",
     "success_add": "Concert saved!",
-    "success_edit": "Concert updated!"
+    "success_edit": "Concert updated!",
+    "not_logged_in": "We couldn't find your login. Please wait a moment and try again, or reload the page.",
+    "image_alt": "Photo from the concert",
+    "image_preview_alt": "Preview of new photo"
   },
   "auth": {
     "title": "GIG-TRACKER",

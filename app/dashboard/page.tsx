@@ -57,7 +57,16 @@ export default function Dashboard() {
   const [selectedConcert, setSelectedConcert] = useState<any>(null)
   const [editingConcert, setEditingConcert] = useState<any>(null)
 
-  const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109"; 
+  const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109";
+
+  const fetchConcerts = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('concerts')
+      .select('*')
+      .eq('user_id', userId)
+      .order('concert_date', { ascending: false })
+    if (!error && data) setConcerts(data)
+  }
 
   useEffect(() => {
     const getInitialData = async () => {
@@ -81,20 +90,16 @@ export default function Dashboard() {
     getInitialData()
   }, [router, setLocale])
 
-  // Når konserter er lastet, sett senter til nyeste konsert (kun første gang)
-  useEffect(() => {
+  // Når konserter er lastet, sett senter til nyeste konsert.
+  // Skjer når antall konserter eller loading endres, som før. Gjøres under
+  // render i stedet for i en effect, slik React anbefaler.
+  const centerKey = `${concerts.length}|${loading}`
+  const [prevCenterKey, setPrevCenterKey] = useState(centerKey)
+  if (centerKey !== prevCenterKey) {
+    setPrevCenterKey(centerKey);
     if (concerts.length > 0 && loading === false) {
       setMapCenter({ lat: Number(concerts[0].lat), lng: Number(concerts[0].lng) });
     }
-  }, [concerts.length, loading]); 
-
-  const fetchConcerts = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('concerts')
-      .select('*')
-      .eq('user_id', userId)
-      .order('concert_date', { ascending: false })
-    if (!error && data) setConcerts(data)
   }
 
   const handleLogout = async () => {
