@@ -20,6 +20,10 @@
 --   5. Steg 4: backfill. Kan kjøres flere ganger uten duplikater.
 --   6. Steg 5: kontrollspørring.
 --
+-- STATUS: Backfillen (steg 4) er kjørt i databasen med festivallisten
+-- slik den står i steg 3 og 4 (7 navn). En ny kjøring endrer ingenting
+-- for konserter som allerede er koblet.
+--
 -- Steg 2, 3 og 4 ligger inne i /* ... */. Fjern kommentarlinjene rundt
 -- steget (eller marker bare innholdet) for å kjøre det.
 -- =====================================================================
@@ -151,7 +155,10 @@ with allowlist(name) as (
     ('Norway Rock Festival'),
     ('Vikafestivalen'),
     ('Parkenfestivalen'),
-    ('Trænafestivalen')
+    ('Trænafestivalen'),
+    ('Mons Petter-festivalen'),
+    ('Trondheim Rock Festival'),
+    ('Trondheim Rocks')
 ),
 parsed as (
   select c.id, c.user_id, c.venue_name, c.concert_date,
@@ -204,7 +211,10 @@ with allowlist(name) as (
     ('Norway Rock Festival'),
     ('Vikafestivalen'),
     ('Parkenfestivalen'),
-    ('Trænafestivalen')
+    ('Trænafestivalen'),
+    ('Mons Petter-festivalen'),
+    ('Trondheim Rock Festival'),
+    ('Trondheim Rocks')
 ),
 parsed as (
   select c.id, c.user_id, c.venue_name, c.concert_date,

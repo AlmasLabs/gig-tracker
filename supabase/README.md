@@ -41,6 +41,32 @@ Det gjorde at statistikken telte hver konsert som et eget besøk.
 
 `address` endres ikke av backfillen. Steg 2 teller hvor mange adresser som har parentes.
 
+### Status
+Steg 1–4 er **kjørt** i databasen. Backfillen brukte denne festivallisten (samme i steg 3 og 4):
+
+- Norway Rock Festival
+- Vikafestivalen
+- Parkenfestivalen
+- Trænafestivalen
+- Mons Petter-festivalen
+- Trondheim Rock Festival
+- Trondheim Rocks
+
+Resultat fra steg 5 etter backfill:
+
+| Tall | Verdi |
+|---|---|
+| Festivaler (festival+år) | 11 |
+| Konserter | 135 |
+| Med festival | 95 |
+| Uten festival | 40 |
+| Besøk (11 festivaler + 40 konserter uten festival) | 51 |
+| Unike steder | 24 |
+| Stedsnavn med parentes | 0 |
+
+Backfillen er idempotent, så å kjøre steg 4 på nytt endrer ikke konserter som allerede er koblet.
+Nye festivaler opprettes fra appen.
+
 ## Nåværende policyer
 
 ### concerts
