@@ -1,12 +1,12 @@
 'use client'
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRouter } from 'next/navigation'
-import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from '@react-google-maps/api'
-import { BarChart3, Music, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy, Search, Layers, List } from 'lucide-react'
+import { useJsApiLoader } from '@react-google-maps/api'
+import { BarChart3, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy, Search, Layers, List } from 'lucide-react'
 import AddConcertForm from '@/components/Concerts/AddConcertForm'
 import TicketCard from '@/components/Concerts/TicketCard'
-import ImageModal from '@/components/Concerts/ImageModal'
+import GigMap from '@/components/Map/GigMap'
 import StatsView from '@/components/Stats/StatsView'
 import FestivalGroupCard from '@/components/Concerts/FestivalGroupCard'
 import { fetchConcertsForUser, fetchUserFestivals, groupConcerts, deleteFestivalIfEmpty, type GigListItem } from '@/lib/festivals'
@@ -41,23 +41,6 @@ const readViewMode = (): ViewMode => {
   return 'grouped'
 }
 
-const mapOptions = {
-  disableDefaultUI: false,
-  fullscreenControl: true,
-  streetViewControl: true,
-  mapTypeControl: false,
-  zoomControl: true,
-  styles: [
-    { "elementType": "geometry", "stylers": [{ "color": "#1e293b" }] },
-    { "elementType": "labels.text.fill", "stylers": [{ "color": "#cbd5e1" }] },
-    { "elementType": "labels.text.stroke", "stylers": [{ "color": "#0f172a" }] },
-    { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#0f172a" }] },
-    { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#334155" }] },
-    { "featureType": "road", "elementType": "labels.text.fill", "stylers": [{ "color": "#94a3b8" }] },
-    { "featureType": "poi", "stylers": [{ "visibility": "off" }] }
-  ]
-};
-
 export default function Dashboard() {
   const { t, locale, setLocale } = useTranslation();
   const router = useRouter()
@@ -68,11 +51,6 @@ export default function Dashboard() {
     libraries: libraries,
   })
 
-  // Kart-referanser og posisjon
-  const mapRef = useRef<google.maps.Map | null>(null);
-  const [mapCenter, setMapCenter] = useState({ lat: 59.91, lng: 10.75 }); // Standard Oslo
-
-  const [isMapModalOpen, setIsMapModalOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
   const [feedbackText, setFeedbackText] = useState('')
@@ -86,7 +64,6 @@ export default function Dashboard() {
   const [viewMode, setViewModeState] = useState<ViewMode>(readViewMode)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'list' | 'add' | 'share' | 'stats'>('list')
-  const [selectedConcert, setSelectedConcert] = useState<any>(null)
   const [editingConcert, setEditingConcert] = useState<any>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -140,18 +117,6 @@ export default function Dashboard() {
     }
     getInitialData()
   }, [router, setLocale])
-
-  // Når konserter er lastet, sett senter til nyeste konsert.
-  // Skjer når antall konserter eller loading endres, som før. Gjøres under
-  // render i stedet for i en effect, slik React anbefaler.
-  const centerKey = `${concerts.length}|${loading}`
-  const [prevCenterKey, setPrevCenterKey] = useState(centerKey)
-  if (centerKey !== prevCenterKey) {
-    setPrevCenterKey(centerKey);
-    if (concerts.length > 0 && loading === false) {
-      setMapCenter({ lat: Number(concerts[0].lat), lng: Number(concerts[0].lng) });
-    }
-  }
 
   // Søketekst per konsert: artist, sted, adresse, festival (navn og år),
   // ISO-dato (2010-07-05) og datoen slik den vises på kortet (05. JUL. 2010).
@@ -348,77 +313,8 @@ export default function Dashboard() {
           <div className="space-y-12 animate-in fade-in duration-500">
             {concerts.length > 0 && (
               <div className="rounded-3xl overflow-hidden border border-slate-800 h-[400px] shadow-2xl relative">
-                <GoogleMap
-                  mapContainerStyle={{ width: '100%', height: '100%' }}
-                  center={mapCenter}
-                  zoom={5}
-                  options={mapOptions}
-                  onLoad={(map) => { mapRef.current = map; }}
-                  onDragEnd={() => {
-                    if (mapRef.current) {
-                      const newCenter = mapRef.current.getCenter();
-                      if (newCenter) {
-                        setMapCenter({ lat: newCenter.lat(), lng: newCenter.lng() });
-                      }
-                    }
-                  }}
-                >
-                  {concerts.map(concert => (
-                    <MarkerF 
-                      key={concert.id} 
-                      position={{ lat: Number(concert.lat), lng: Number(concert.lng) }} 
-                      onClick={() => {
-                        setMapCenter({ lat: Number(concert.lat), lng: Number(concert.lng) });
-                        setSelectedConcert(concert);
-                      }}
-                      icon={{ 
-                        path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z", 
-                        fillColor: "#d946ef", fillOpacity: 1, strokeWeight: 2, strokeColor: "#ffffff", scale: 1.5, anchor: new google.maps.Point(12, 22)
-                      }}
-                    />
-                  ))}
-                  {selectedConcert && (
-                    <InfoWindowF 
-                      position={{ lat: Number(selectedConcert.lat), lng: Number(selectedConcert.lng) }} 
-                      onCloseClick={() => setSelectedConcert(null)}
-                    >
-                      <div className="p-2 min-w-[200px] text-slate-900 bg-white">
-                        {Array.isArray(selectedConcert.event_img_url) && selectedConcert.event_img_url.length > 0 ? (
-                          <div 
-                            className="mb-3 rounded-lg overflow-hidden h-32 w-full bg-slate-50 cursor-pointer relative" 
-                            onClick={() => setIsMapModalOpen(true)}
-                          >
-                            <img 
-                              src={selectedConcert.event_img_url[0]} 
-                              className="w-full h-full object-cover" 
-                              alt={selectedConcert.artist_name} 
-                            />
-                            {selectedConcert.event_img_url.length > 1 && (
-                              <div className="absolute top-2 right-2 bg-fuchsia-600 text-white text-[8px] px-1.5 py-0.5 rounded font-black">
-                                +{selectedConcert.event_img_url.length - 1}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="mb-3 h-32 w-full bg-slate-100 rounded-lg flex items-center justify-center text-slate-300">
-                            <Music size={24} />
-                          </div>
-                        )}
-                        
-                        <h3 className="font-black uppercase italic text-sm mb-1">{selectedConcert.artist_name}</h3>
-                        <p className="text-[10px] font-bold text-fuchsia-600 uppercase">{selectedConcert.venue_name}</p>
-                        
-                        <p className="text-[9px] text-slate-500 mt-1 font-bold">
-                          {new Date(selectedConcert.concert_date).toLocaleDateString('nb-NO', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric'
-                          })}
-                        </p>
-                      </div>
-                    </InfoWindowF>
-                  )}
-                </GoogleMap>
+                {/* Kartet følger søket: pinner per koordinat, klynger når utzoomet */}
+                <GigMap concerts={filteredConcerts} recenterKey={concerts.length} />
               </div>
             )}
             <div className="space-y-6">
@@ -553,13 +449,6 @@ export default function Dashboard() {
         )}
       </div>
 
-      {isMapModalOpen && selectedConcert && (
-        <ImageModal 
-          images={Array.isArray(selectedConcert.event_img_url) ? selectedConcert.event_img_url : []} 
-          onClose={() => setIsMapModalOpen(false)} 
-          title={selectedConcert.artist_name} venue={selectedConcert.venue_name} date={selectedConcert.concert_date} 
-        />
-      )}
     </main>
   )
 }
