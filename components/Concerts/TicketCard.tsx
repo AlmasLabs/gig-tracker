@@ -1,5 +1,5 @@
 'use client'
-import { Calendar, MapPin, Edit2, Trash2, ImageIcon } from 'lucide-react'
+import { Calendar, MapPin, Edit2, Trash2, ImageIcon, Tent } from 'lucide-react'
 import { useState } from 'react'
 import ImageModal from './ImageModal'
 
@@ -33,13 +33,15 @@ interface TicketProps {
   onEdit?: (concert: any) => void
   onDelete?: (id: string | number) => void
   isPublicView?: boolean; // LAGT TIL: For å støtte delingsvisning
+  hideFestival?: boolean; // Skjul festivalmerket (f.eks. inne i et festivalkort)
 }
 
 export default function TicketCard({ 
   concert, 
   onEdit, 
   onDelete, 
-  isPublicView = false // Standardverdi er false
+  isPublicView = false, // Standardverdi er false
+  hideFestival = false
 }: TicketProps) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   
@@ -113,6 +115,15 @@ export default function TicketCard({
             <div className="flex items-center gap-2 text-slate-400 text-[11px] font-bold tracking-tight">
               <Calendar size={13} className="text-fuchsia-500 flex-shrink-0" />
               <span>{formattedDateForCard}</span>
+              {!hideFestival && concert.festival?.name && (
+                <span
+                  className="ml-1 inline-flex items-center gap-1 min-w-0 max-w-[60%] bg-fuchsia-500/15 border border-fuchsia-500/30 text-fuchsia-300 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded"
+                  title={`${concert.festival.name} ${concert.festival.year}`}
+                >
+                  <Tent size={10} className="flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">{concert.festival.name} {concert.festival.year}</span>
+                </span>
+              )}
             </div>
           </div>
         </div>

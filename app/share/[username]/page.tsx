@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient'
 import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from '@react-google-maps/api'
 import TicketCard from '@/components/Concerts/TicketCard'
 import ImageModal from '@/components/Concerts/ImageModal'
+import { fetchConcertsForUser } from '@/lib/festivals'
 
 const libraries: ("places")[] = ["places"];
 
@@ -54,12 +55,8 @@ export default function ShareProfile() {
 
       if (profile) {
         setActualUsername(profile.username)
-        const { data: concertData } = await supabase
-          .from('concerts')
-          .select('*')
-          .eq('user_id', profile.id)
-          .order('concert_date', { ascending: false })
-        
+        // Med festivalnavn hvis festivals-tabellen finnes, ellers som før.
+        const { concerts: concertData } = await fetchConcertsForUser(profile.id)
         if (concertData) setConcerts(concertData)
         setProfileExists(true)
       } else {

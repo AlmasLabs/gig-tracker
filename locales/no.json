@@ -26,7 +26,14 @@
     "search_placeholder": "Søk i artist, sted eller dato...",
     "search_clear": "Tøm søket",
     "search_count": "{count} av {total}",
-    "search_no_results": "Ingen gigs passer søket ditt."
+    "search_no_results": "Ingen gigs passer søket ditt.",
+    "view_label": "Visning",
+    "view_grouped": "Gruppert",
+    "view_flat": "Flat",
+    "festival_concerts": "{count} konserter",
+    "festival_concerts_one": "1 konsert",
+    "festival_show": "Vis konserter",
+    "festival_hide": "Skjul konserter"
   },
   "stats_bar": {
     "total": "Antall Gigs",
@@ -40,7 +47,13 @@
     "second_homes": "Favorittsteder",
     "timeline": "Tidslinje",
     "visits": "Besøk",
-    "gigs_unit": "Gigs"
+    "gigs_unit": "Gigs",
+    "concerts_total": "Konserter",
+    "visits_total": "Besøk",
+    "festivals_total": "Festivaler",
+    "unique_venues": "Unike steder",
+    "concerts_unit": "konserter",
+    "visits_unit": "besøk"
   },
   "forms": {
     "add_title": "Legg til ny konsert",
@@ -58,7 +71,11 @@
     "success_edit": "Konsert oppdatert!",
     "not_logged_in": "Vi fant ikke innloggingen din. Vent et øyeblikk og prøv igjen, eller last inn siden på nytt.",
     "image_alt": "Bilde fra konserten",
-    "image_preview_alt": "Forhåndsvisning av nytt bilde"
+    "image_preview_alt": "Forhåndsvisning av nytt bilde",
+    "festival_label": "Festival (valgfritt)",
+    "festival_placeholder": "F.eks. Norway Rock Festival",
+    "festival_hint": "Året hentes fra datoen. La feltet stå tomt hvis konserten ikke var på en festival.",
+    "festival_error": "Kunne ikke lagre festivalen:"
   },
   "auth": {
     "title": "GIG-TRACKER",
