@@ -6,7 +6,40 @@ Ingenting her kjøres automatisk av appen eller av CI.
 | Fil | Hva |
 |---|---|
 | `001_tighten_rls.sql` | Fase 1: strammer inn RLS-policyer for `concerts` og `feedback` |
+| `002_unique_username.sql` | Unikt brukernavn uten hensyn til store/små bokstaver |
+| `003_festivals.sql` | Tabellen `festivals`, `concerts.festival_id`, RLS, eier-trigger og backfill fra `venue_name` |
 | `keepalive.sql` | Lager tabellen som keepalive-jobben i GitHub Actions leser fra |
+
+## Festivaler (`003_festivals.sql`)
+
+Før dette ble festivalen lagret som suffiks i stedsnavnet, f.eks. `Øyesletta (Norway Rock Festival)`.
+Det gjorde at statistikken telte hver konsert som et eget besøk.
+
+### Datamodell
+- `festivals`: én rad = én utgave av en festival = ett besøk
+  (`id`, `user_id`, `name`, `year`, `created_at`). Unik på `(user_id, lower(name), year)`.
+- `concerts.festival_id`: valgfri kobling (`on delete set null`). Sted og koordinater ligger
+  fortsatt på konserten.
+- **Trigger** `concerts_check_festival_owner`: en konsert kan bare peke på en festival med samme
+  `user_id`. `null` er alltid lov.
+
+### Policyer på festivals
+- **Lesing:** alle (som `concerts`, slik at `/share/[username]` kan vise festivalnavn). Strammes inn
+  sammen med `concerts` i fase 2.
+- **Innsetting / endring / sletting:** bare egne rader (`auth.uid() = user_id`).
+
+### Kjøring
+1. Steg 1 (skjema) kan kjøres når som helst, og flere ganger.
+2. Steg 2 viser **alle** stedsnavn med parentes. Se gjennom før backfill: ikke alle parenteser er
+   festivaler.
+3. Rett festivallisten (allowlist) i steg 3 og 4 – listene må være like.
+4. Steg 3 viser festival+år-gruppene backfillen vil lage. Steg 4 er selve backfillen
+   (i én transaksjon, idempotent). Bare navn i listen kobles; suffikset fjernes fra `venue_name`.
+   Konserter der `venue_name` *er* et festivalnavn i listen (f.eks. `Trænafestivalen`) kobles uten
+   at stedsnavnet endres.
+5. Steg 5 viser per bruker: festivaler, konserter med/uten festival, besøk og unike steder.
+
+`address` endres ikke av backfillen. Steg 2 teller hvor mange adresser som har parentes.
 
 ## Nåværende policyer
 
