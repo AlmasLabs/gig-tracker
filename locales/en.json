@@ -97,5 +97,9 @@
     "success_signup": "Success! Logging you in...",
     "username_taken_signup": "This username is already in use. Please choose another.",
     "profile_error": "We couldn't create your profile. Please try again."
+  },
+  "map": {
+    "cluster_title": "{count} concerts – click to zoom in",
+    "open_concert": "Open photos and setlist"
   }
 }

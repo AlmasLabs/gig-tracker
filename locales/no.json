@@ -97,5 +97,9 @@
     "success_signup": "Suksess! Logger deg inn...",
     "username_taken_signup": "Brukernavnet er allerede i bruk. Velg et annet brukernavn.",
     "profile_error": "Vi kunne ikke opprette profilen din. Prøv igjen."
+  },
+  "map": {
+    "cluster_title": "{count} konserter – klikk for å zoome inn",
+    "open_concert": "Åpne bilder og settliste"
   }
 }
