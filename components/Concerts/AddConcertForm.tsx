@@ -2,17 +2,23 @@
 import { useState, useRef, useEffect } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { useTranslation } from '@/app/context/LanguageContext'
-import { Calendar, Music, MapPin, Loader2, Image as ImageIcon, Upload, X } from 'lucide-react'
+import { MapPin, Loader2, Upload, X, Tent } from 'lucide-react'
 import { useJsApiLoader, Autocomplete } from '@react-google-maps/api'
+import { resolveFestivalId, deleteFestivalIfEmpty } from '@/lib/festivals'
+import type { Festival } from '@/lib/types'
 
 const libraries: ("places")[] = ["places"];
 
 interface AddConcertFormProps {
   onAdded: () => void;
   initialData?: any;
+  // Brukerens festivaler, brukt som forslag i festivalfeltet.
+  festivals?: Festival[];
+  // false når festivals-tabellen ikke finnes ennå: da skjules feltet.
+  festivalsAvailable?: boolean;
 }
 
-export default function AddConcertForm({ onAdded, initialData }: AddConcertFormProps) {
+export default function AddConcertForm({ onAdded, initialData, festivals = [], festivalsAvailable = false }: AddConcertFormProps) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -35,6 +41,12 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
     return initialData.concert_date.substring(0, 10);
   })
   const [address, setAddress] = useState(initialData?.address || '')
+  const [festivalName, setFestivalName] = useState<string>(initialData?.festival?.name || '')
+
+  // Unike festivalnavn (uten hensyn til store/små bokstaver) til forslagslisten.
+  const festivalSuggestions = Array.from(
+    new Map(festivals.map((f) => [f.name.trim().toLowerCase(), f.name.trim()])).values()
+  ).sort((a, b) => a.localeCompare(b, 'nb'))
   const [coordinates, setCoordinates] = useState({
     lat: initialData?.lat || 0,
     lng: initialData?.lng || 0
@@ -59,6 +71,7 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
       setVenueName(initialData.venue_name || '');
       setConcertDate(initialData.concert_date ? initialData.concert_date.substring(0, 10) : '');
       setAddress(initialData.address || '');
+      setFestivalName(initialData.festival?.name || '');
       setExistingImages(Array.isArray(initialData.event_img_url) ? initialData.event_img_url : (initialData.event_img_url ? [initialData.event_img_url] : []));
     }
   }
@@ -123,7 +136,19 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
       const newImageUrls = await uploadImages(imageFiles)
       const allImages = [...existingImages, ...newImageUrls]
 
-      const concertData = {
+      // Festival slås alltid opp på nytt med navn + år fra (eventuelt endret) dato.
+      // Feltet og kolonnen brukes bare når festivals-tabellen finnes.
+      let festivalId: string | null = null
+      if (festivalsAvailable) {
+        try {
+          festivalId = await resolveFestivalId(userId, festivalName, Number(concertDate.substring(0, 4)))
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : (err as { message?: string })?.message ?? ''
+          throw new Error(`${t?.forms?.festival_error || 'Kunne ikke lagre festivalen:'} ${detail}`)
+        }
+      }
+
+      const concertData: Record<string, unknown> = {
         artist_name: artistName,
         venue_name: venueName,
         concert_date: concertDate,
@@ -133,6 +158,7 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
         event_img_url: allImages,
         user_id: userId,
       }
+      if (festivalsAvailable) concertData.festival_id = festivalId
 
       let result;
       if (initialData?.id) {
@@ -142,6 +168,11 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
       }
 
       if (result.error) throw result.error
+
+      // Byttet eller fjernet festival: rydd bort den gamle hvis den nå er tom.
+      if (festivalsAvailable && initialData?.festival_id && initialData.festival_id !== festivalId) {
+        await deleteFestivalIfEmpty(initialData.festival_id)
+      }
       
       alert("Suksess! Konserten er lagret.");
       onAdded();
@@ -238,6 +269,32 @@ export default function AddConcertForm({ onAdded, initialData }: AddConcertFormP
             />
           </div>
         </div>
+
+        {/* FESTIVAL (valgfritt) */}
+        {festivalsAvailable && (
+          <div className="group">
+            <label htmlFor="festival-name" className="block text-[10px] font-black uppercase tracking-[0.2em] text-fuchsia-500 mb-2 italic">
+              {t.forms.festival_label}
+            </label>
+            <div className="relative">
+              <input
+                id="festival-name"
+                type="text"
+                list="festival-suggestions"
+                value={festivalName}
+                onChange={(e) => setFestivalName(e.target.value)}
+                placeholder={t.forms.festival_placeholder}
+                autoComplete="off"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 pr-12 text-white outline-none focus:border-fuchsia-500"
+              />
+              <datalist id="festival-suggestions">
+                {festivalSuggestions.map((name) => <option key={name} value={name} />)}
+              </datalist>
+              <Tent className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 pointer-events-none" size={18} aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-[10px] text-slate-500">{t.forms.festival_hint}</p>
+          </div>
+        )}
 
         <button
           type="submit"

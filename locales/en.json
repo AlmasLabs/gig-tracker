@@ -26,7 +26,14 @@
     "search_placeholder": "Search artist, venue or date...",
     "search_clear": "Clear search",
     "search_count": "{count} of {total}",
-    "search_no_results": "No gigs match your search."
+    "search_no_results": "No gigs match your search.",
+    "view_label": "View",
+    "view_grouped": "Grouped",
+    "view_flat": "Flat",
+    "festival_concerts": "{count} concerts",
+    "festival_concerts_one": "1 concert",
+    "festival_show": "Show concerts",
+    "festival_hide": "Hide concerts"
   },
   "stats_bar": {
     "total": "Total Gigs",
@@ -40,7 +47,13 @@
     "second_homes": "Second Homes",
     "timeline": "Concert Timeline",
     "visits": "Visits",
-    "gigs_unit": "Gigs"
+    "gigs_unit": "Gigs",
+    "concerts_total": "Concerts",
+    "visits_total": "Visits",
+    "festivals_total": "Festivals",
+    "unique_venues": "Unique venues",
+    "concerts_unit": "concerts",
+    "visits_unit": "visits"
   },
   "forms": {
     "add_title": "Add New Concert",
@@ -58,7 +71,11 @@
     "success_edit": "Concert updated!",
     "not_logged_in": "We couldn't find your login. Please wait a moment and try again, or reload the page.",
     "image_alt": "Photo from the concert",
-    "image_preview_alt": "Preview of new photo"
+    "image_preview_alt": "Preview of new photo",
+    "festival_label": "Festival (optional)",
+    "festival_placeholder": "E.g. Norway Rock Festival",
+    "festival_hint": "The year is taken from the date. Leave empty if the concert was not at a festival.",
+    "festival_error": "Could not save the festival:"
   },
   "auth": {
     "title": "GIG-TRACKER",
