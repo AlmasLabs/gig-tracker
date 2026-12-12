@@ -3,11 +3,14 @@ import { useEffect, useState, useRef, useMemo } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRouter } from 'next/navigation'
 import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from '@react-google-maps/api'
-import { BarChart3, Music, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy, Search } from 'lucide-react'
+import { BarChart3, Music, LogOut, ChevronDown, Check, User, MessageSquare, X, Send, Settings, Share2, Copy, Search, Layers, List } from 'lucide-react'
 import AddConcertForm from '@/components/Concerts/AddConcertForm'
 import TicketCard from '@/components/Concerts/TicketCard'
 import ImageModal from '@/components/Concerts/ImageModal'
 import StatsView from '@/components/Stats/StatsView'
+import FestivalGroupCard from '@/components/Concerts/FestivalGroupCard'
+import { fetchConcertsForUser, fetchUserFestivals, groupConcerts, deleteFestivalIfEmpty, type GigListItem } from '@/lib/festivals'
+import type { Concert, Festival } from '@/lib/types'
 import { useTranslation } from "@/app/context/LanguageContext";
 
 const libraries: ("places")[] = ["places"];
@@ -22,6 +25,21 @@ const normalizeForSearch = (value: string) =>
     .replace(/å/g, 'a')
     .normalize('NFD')
     .replace(/\p{M}/gu, '');
+
+// Valgt listevisning lagres i localStorage. Listen vises først etter at
+// dataene er hentet i nettleseren, så en lat initialisering gir ikke
+// hydreringsfeil.
+type ViewMode = 'grouped' | 'flat'
+const VIEW_MODE_KEY = 'gigs-view-mode'
+
+const readViewMode = (): ViewMode => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage.getItem(VIEW_MODE_KEY) === 'flat') return 'flat'
+  } catch {
+    // localStorage kan være blokkert (privat modus o.l.): bruk standard.
+  }
+  return 'grouped'
+}
 
 const mapOptions = {
   disableDefaultUI: false,
@@ -62,7 +80,10 @@ export default function Dashboard() {
 
   const [username, setUsername] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
-  const [concerts, setConcerts] = useState<any[]>([])
+  const [concerts, setConcerts] = useState<Concert[]>([])
+  const [festivals, setFestivals] = useState<Festival[]>([])
+  const [festivalsAvailable, setFestivalsAvailable] = useState(false)
+  const [viewMode, setViewModeState] = useState<ViewMode>(readViewMode)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'list' | 'add' | 'share' | 'stats'>('list')
   const [selectedConcert, setSelectedConcert] = useState<any>(null)
@@ -71,14 +92,32 @@ export default function Dashboard() {
 
   const ADMIN_ID = "909efde9-653a-4fce-a026-10a7a984e109";
 
+  // Henter konserter (med festival hvis tabellen finnes) og egne festivaler.
   const fetchConcerts = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('concerts')
-      .select('*')
-      .eq('user_id', userId)
-      .order('concert_date', { ascending: false })
-    if (!error && data) setConcerts(data)
+    const { concerts: data, festivalsAvailable: available } = await fetchConcertsForUser(userId)
+    if (data) setConcerts(data)
+    setFestivalsAvailable(available)
+    setFestivals(available ? await fetchUserFestivals(userId) : [])
   }
+
+  const setViewMode = (mode: ViewMode) => {
+    setViewModeState(mode)
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, mode)
+    } catch {
+      // Ignoreres: valget gjelder da bare denne økten.
+    }
+  }
+
+  const handleDelete = async (id: string | number) => {
+    if (!confirm("Slette?")) return
+    const festivalId = concerts.find((c) => c.id === id)?.festival_id
+    await supabase.from('concerts').delete().eq('id', id)
+    await deleteFestivalIfEmpty(festivalId)
+    fetchConcerts(userId || "")
+  }
+
+  const handleEdit = (concert: Concert) => { setEditingConcert(concert); setActiveTab('add'); }
 
   useEffect(() => {
     const getInitialData = async () => {
@@ -114,15 +153,17 @@ export default function Dashboard() {
     }
   }
 
-  // Søketekst per konsert: artist, sted, adresse, ISO-dato (2010-07-05) og
-  // datoen slik den vises på kortet (05. JUL. 2010). Bygges bare når listen endres.
+  // Søketekst per konsert: artist, sted, adresse, festival (navn og år),
+  // ISO-dato (2010-07-05) og datoen slik den vises på kortet (05. JUL. 2010).
+  // Bygges bare når listen endres.
   const searchIndex = useMemo(() => concerts.map((concert) => {
     const rawDate = String(concert.concert_date ?? '')
     const dateObj = new Date(rawDate)
     const shownDate = !isNaN(dateObj.getTime())
       ? dateObj.toLocaleDateString('nb-NO', { day: '2-digit', month: 'short', year: 'numeric' })
       : ''
-    const text = [concert.artist_name, concert.venue_name, concert.address, rawDate.substring(0, 10), shownDate]
+    const festivalText = concert.festival ? `${concert.festival.name} ${concert.festival.year}` : ''
+    const text = [concert.artist_name, concert.venue_name, concert.address, festivalText, rawDate.substring(0, 10), shownDate]
       .filter(Boolean)
       .join(' ')
     return { concert, text: normalizeForSearch(text) }
@@ -136,6 +177,16 @@ export default function Dashboard() {
       .filter(({ text }) => terms.every((term) => text.includes(term)))
       .map(({ concert }) => concert)
   }, [searchQuery, searchIndex, concerts])
+
+  // Gruppert visning krever festivals-tabellen. Uten den vises alltid flat liste.
+  const isGrouped = festivalsAvailable && viewMode === 'grouped'
+  const listItems = useMemo<GigListItem[]>(
+    () => isGrouped
+      ? groupConcerts(filteredConcerts)
+      : filteredConcerts.map((concert) => ({ kind: 'concert', key: `c:${concert.id}`, concert })),
+    [isGrouped, filteredConcerts]
+  )
+  const isSearching = searchQuery.trim().length > 0
 
   const handleLogout = async () => {
     if (window.confirm(t.common.logout_confirm)) {
@@ -396,12 +447,29 @@ export default function Dashboard() {
                     </button>
                   )}
                 </div>
-                {searchQuery.trim() && (
+                {isSearching && (
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 whitespace-nowrap" aria-live="polite">
                     {t.nav.search_count
                       .replace('{count}', String(filteredConcerts.length))
                       .replace('{total}', String(concerts.length))}
                   </p>
+                )}
+                {festivalsAvailable && (
+                  <div role="group" aria-label={t.nav.view_label} className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 flex-shrink-0">
+                    {([['grouped', Layers, t.nav.view_grouped], ['flat', List, t.nav.view_flat]] as const).map(([mode, Icon, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setViewMode(mode)}
+                        aria-pressed={viewMode === mode}
+                        title={label}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors ${viewMode === mode ? 'bg-fuchsia-600 text-white' : 'text-slate-500 hover:text-white'}`}
+                      >
+                        <Icon size={14} aria-hidden="true" />
+                        <span className="hidden sm:inline">{label}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -412,17 +480,21 @@ export default function Dashboard() {
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
-              {filteredConcerts.map((concert) => (
-                <TicketCard 
-                  key={concert.id} 
-                  concert={concert} 
-                  onEdit={(c) => { setEditingConcert(c); setActiveTab('add'); }} 
-                  onDelete={async (id) => { 
-                    if(confirm("Slette?")) { 
-                      await supabase.from('concerts').delete().eq('id', id); 
-                      fetchConcerts(userId || ""); 
-                    } 
-                  }} 
+              {listItems.map((item) => item.kind === 'festival' ? (
+                <FestivalGroupCard
+                  key={item.key}
+                  festival={item.festival}
+                  concerts={item.concerts}
+                  forceOpen={isSearching}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
+              ) : (
+                <TicketCard
+                  key={item.key}
+                  concert={item.concert}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
                 />
               ))}
             </div>
@@ -470,6 +542,8 @@ export default function Dashboard() {
           <AddConcertForm
             key={editingConcert?.id ?? 'new'}
             initialData={editingConcert}
+            festivals={festivals}
+            festivalsAvailable={festivalsAvailable}
             onAdded={async () => {
               const { data: { session } } = await supabase.auth.getSession();
               if (session) await fetchConcerts(session.user.id);

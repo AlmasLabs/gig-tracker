@@ -1,12 +1,17 @@
 'use client'
 import { Trophy, MapPin, Activity } from 'lucide-react'
 import { useTranslation } from "@/app/context/LanguageContext";
+import { visitKey, countVisits } from '@/lib/festivals'
+import type { Concert } from '@/lib/types'
 
 interface StatsViewProps {
-  concerts: any[]
+  concerts: Concert[]
 }
 
-const getCountryCode = (address: string) => {
+// Stedsnavn sammenlignes uten hensyn til store/små bokstaver og mellomrom.
+const venueKeyOf = (name: string | null) => (name || '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+const getCountryCode = (address: string | null) => {
   if (!address) return null;
   const parts = address.split(',');
   const country = parts[parts.length - 1].trim().toLowerCase();
@@ -42,34 +47,61 @@ export default function StatsView({ concerts }: StatsViewProps) {
 
   const maxArtistCount = topArtists[0]?.count || 1;
 
-  // 2. Logikk for Topp 3 Spillesteder
-  const venueCounts = concerts.reduce((acc: any, c) => {
-    const venueKey = c.venue_name || t.common.unknown_venue;
-    if (!acc[venueKey]) {
-      acc[venueKey] = { count: 0, address: c.address };
+  // 2. Topp 3 spillesteder, målt i BESØK: en festival+år teller én gang per
+  //    sted, uansett hvor mange konserter du så der. Konserter teller som tiebreak.
+  const venueMap = new Map<string, { name: string; address: string | null; visits: Set<string>; concerts: number }>();
+  for (const c of concerts) {
+    const key = venueKeyOf(c.venue_name) || '__unknown__';
+    let entry = venueMap.get(key);
+    if (!entry) {
+      entry = { name: c.venue_name?.trim() || t.common.unknown_venue, address: c.address, visits: new Set(), concerts: 0 };
+      venueMap.set(key, entry);
     }
-    acc[venueKey].count += 1;
-    return acc;
-  }, {});
+    entry.visits.add(visitKey(c));
+    entry.concerts += 1;
+  }
 
-  const topVenues = Object.entries(venueCounts)
-    .map(([name, data]: [string, any]) => ({ name, count: data.count, address: data.address }))
-    .sort((a, b) => b.count - a.count)
+  const topVenues = Array.from(venueMap.values())
+    .map((v) => ({ name: v.name, address: v.address, count: v.visits.size, concerts: v.concerts }))
+    .sort((a, b) => b.count - a.count || b.concerts - a.concerts)
     .slice(0, 3);
 
-  // 3. Konserter per år
-  const yearCounts = concerts.reduce((acc: any, c) => {
+  // 3. Konserter og besøk per år
+  const yearMap = new Map<number, { concerts: number; visits: Set<string> }>();
+  for (const c of concerts) {
     const year = new Date(c.concert_date).getFullYear();
-    if (!isNaN(year)) acc[year] = (acc[year] || 0) + 1;
-    return acc;
-  }, {});
+    if (isNaN(year)) continue;
+    const entry = yearMap.get(year) ?? { concerts: 0, visits: new Set<string>() };
+    entry.concerts += 1;
+    entry.visits.add(visitKey(c));
+    yearMap.set(year, entry);
+  }
 
-  const sortedYears = Object.entries(yearCounts)
-    .sort(([a], [b]) => Number(b) - Number(a));
+  const sortedYears = Array.from(yearMap.entries())
+    .map(([year, v]) => ({ year, concerts: v.concerts, visits: v.visits.size }))
+    .sort((a, b) => b.year - a.year);
+
+  // 4. Totaler
+  const totals = [
+    { label: t.stats_view.concerts_total, value: concerts.length },
+    { label: t.stats_view.visits_total, value: countVisits(concerts) },
+    { label: t.stats_view.festivals_total, value: new Set(concerts.map((c) => c.festival_id).filter(Boolean)).size },
+    { label: t.stats_view.unique_venues, value: new Set(concerts.map((c) => venueKeyOf(c.venue_name)).filter(Boolean)).size },
+  ];
 
   return (
     <div className="mt-8 space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      
+
+      {/* TOTALER */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {totals.map((item) => (
+          <div key={item.label} className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl backdrop-blur-xl shadow-xl text-center">
+            <p className="text-3xl font-black italic leading-none text-fuchsia-500 tracking-tighter">{item.value}</p>
+            <p className="text-[9px] uppercase font-black text-slate-500 tracking-widest mt-2">{item.label}</p>
+          </div>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
         {/* HEAVY ROTATION (TOPP ARTISTER) */}
@@ -138,6 +170,11 @@ export default function StatsView({ concerts }: StatsViewProps) {
                     <span className="text-sm font-bold text-slate-200 truncate group-hover:text-white transition-colors">
                       {venue.name}
                     </span>
+                    {venue.concerts !== venue.count && (
+                      <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-1">
+                        {venue.concerts} {t.stats_view.concerts_unit}
+                      </span>
+                    )}
                 </div>
               );
             })}
@@ -157,12 +194,15 @@ export default function StatsView({ concerts }: StatsViewProps) {
         </div>
         
         <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">
-          {sortedYears.map(([year, count]) => (
+          {sortedYears.map(({ year, concerts: count, visits }) => (
             <div key={year} className="flex-shrink-0 flex flex-col items-center bg-slate-950/60 border border-white/5 rounded-2xl p-6 min-w-[100px] hover:border-fuchsia-500/50 transition-all">
               <span className="text-xs font-black text-slate-500 mb-2 uppercase tracking-widest">{year}</span>
               <span className="text-4xl font-black italic text-fuchsia-500 leading-none tracking-tighter">{String(count)}</span>
               <span className="text-[8px] font-bold text-slate-600 mt-2 uppercase">
                 {t.stats_view.gigs_unit}
+              </span>
+              <span className="text-[9px] font-bold text-slate-400 mt-1 uppercase">
+                {visits} {t.stats_view.visits_unit}
               </span>
             </div>
           ))}
